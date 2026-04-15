@@ -1,9 +1,9 @@
 import React from 'react';
-import { Button, Card, Empty, Form, Image, Input, List, Modal, Popconfirm, Select, Space, Table, Tag, Typography, message } from 'antd';
-import dayjs from 'dayjs';
+import { Button, Card, DatePicker, Empty, Form, Image, Input, List, Modal, Popconfirm, Select, Space, Table, Tag, Typography, message } from 'antd';
+import dayjs, { Dayjs } from 'dayjs';
 import { Plus } from 'lucide-react';
 import { useStore } from '../../../store';
-import { ProjectTaskCompletionEntry, ProjectTaskExecution, ProjectTaskGroup, User } from '../../../types';
+import { ProjectTaskCompletionEntry, ProjectTaskExecution, User } from '../../../types';
 
 
 const { Text } = Typography;
@@ -14,16 +14,14 @@ type Props = {
   users: User[];
 };
 
+const { RangePicker } = DatePicker;
+
 const ProjectTaskExecutionsTab: React.FC<Props> = ({ projectId, taskExecutions, users }) => {
   const {
     addProjectTaskExecution,
-    addProjectTaskGroup,
-    projects,
     removeProjectTaskCompletionEntry,
     removeProjectTaskExecution,
-    removeProjectTaskGroup,
     updateProjectTaskExecution,
-    updateProjectTaskGroup,
   } = useStore();
 
   const [open, setOpen] = React.useState(false);
@@ -33,10 +31,6 @@ const ProjectTaskExecutionsTab: React.FC<Props> = ({ projectId, taskExecutions, 
   const [editingTask, setEditingTask] = React.useState<ProjectTaskExecution | null>(null);
   const [editForm] = Form.useForm();
 
-  const [groupOpen, setGroupOpen] = React.useState(false);
-  const [groupEditing, setGroupEditing] = React.useState<ProjectTaskGroup | null>(null);
-  const [groupForm] = Form.useForm();
-
   const [detailOpen, setDetailOpen] = React.useState(false);
   const [activeTask, setActiveTask] = React.useState<ProjectTaskExecution | null>(null);
 
@@ -44,13 +38,6 @@ const ProjectTaskExecutionsTab: React.FC<Props> = ({ projectId, taskExecutions, 
   const usersById = React.useMemo(() => new Map(users.map((u) => [u.id, u])), [users]);
   const completionStatusLabel = (v: ProjectTaskExecution['status']) => (v === 'completed' ? '已完成' : '未完成');
 
-  const project = React.useMemo(() => projects.find((p) => p.id === projectId), [projectId, projects]);
-  const taskGroups = React.useMemo(() => (project?.taskGroups || []) as ProjectTaskGroup[], [project?.taskGroups]);
-  const taskGroupsById = React.useMemo(() => new Map(taskGroups.map((g) => [g.id, g])), [taskGroups]);
-  const groupOptions = React.useMemo(
-    () => taskGroups.map((g) => ({ label: `${g.name}（组长：${g.leaderName}）`, value: g.id })),
-    [taskGroups]
-  );
 
   React.useEffect(() => {
     if (!detailOpen || !activeTask) return;
@@ -68,15 +55,6 @@ const ProjectTaskExecutionsTab: React.FC<Props> = ({ projectId, taskExecutions, 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
         <Text strong>任务执行</Text>
         <Space size={8}>
-          <Button
-            onClick={() => {
-              setGroupEditing(null);
-              groupForm.resetFields();
-              setGroupOpen(true);
-            }}
-          >
-            任务分组设置
-          </Button>
           <Button type="primary" icon={<Plus size={16} />} onClick={() => setOpen(true)}>
             新增任务执行
           </Button>
@@ -97,11 +75,13 @@ const ProjectTaskExecutionsTab: React.FC<Props> = ({ projectId, taskExecutions, 
             render: (v: string) => <Text strong>{v}</Text>,
           },
           {
-            title: '分组',
-            dataIndex: 'groupName',
-            key: 'groupName',
-            width: 140,
-            render: (v: string | undefined) => (v ? <Text>{v}</Text> : <Text type="secondary">-</Text>),
+            title: '任务执行周期',
+            key: 'period',
+            width: 220,
+            render: (_: any, r: ProjectTaskExecution) => {
+              if (!r.startTime || !r.endTime) return <Text type="secondary">-</Text>;
+              return <Text>{`${r.startTime} ~ ${r.endTime}`}</Text>;
+            },
           },
           {
             title: '任务负责人',
@@ -158,7 +138,7 @@ const ProjectTaskExecutionsTab: React.FC<Props> = ({ projectId, taskExecutions, 
                     setEditingTask(r);
                     editForm.setFieldsValue({
                       taskName: r.taskName,
-                      groupId: r.groupId,
+                      period: r.startTime && r.endTime ? [dayjs(r.startTime), dayjs(r.endTime)] : undefined,
                       executorId: r.executorId,
                       memberIds: r.memberIds || [],
                     });
@@ -213,14 +193,13 @@ const ProjectTaskExecutionsTab: React.FC<Props> = ({ projectId, taskExecutions, 
         }}
         onOk={() => {
           form.validateFields().then((values) => {
-            const groupId = values.groupId ? String(values.groupId) : undefined;
-            const groupName = groupId ? taskGroupsById.get(groupId)?.name : undefined;
+            const period = values.period as [Dayjs, Dayjs];
             addProjectTaskExecution(projectId, {
               taskName: values.taskName,
-              groupId,
-              groupName,
               executorId: values.executorId,
               memberIds: values.memberIds || [],
+              startTime: period?.[0] ? dayjs(period[0]).format('YYYY-MM-DD HH:mm') : undefined,
+              endTime: period?.[1] ? dayjs(period[1]).format('YYYY-MM-DD HH:mm') : undefined,
               photos: [],
             });
             message.success('已新增任务执行');
@@ -233,8 +212,8 @@ const ProjectTaskExecutionsTab: React.FC<Props> = ({ projectId, taskExecutions, 
           <Form.Item name="taskName" label="任务名称" rules={[{ required: true, message: '请输入任务名称' }]}>
             <Input placeholder="请输入任务名称" />
           </Form.Item>
-          <Form.Item name="groupId" label="任务分组（可选）">
-            <Select placeholder="请选择任务分组" options={groupOptions} allowClear />
+          <Form.Item name="period" label="任务执行周期" rules={[{ required: true, message: '请选择任务执行周期' }]}>
+            <RangePicker showTime={{ format: 'HH:mm' }} format="YYYY-MM-DD HH:mm" style={{ width: '100%' }} />
           </Form.Item>
           <Form.Item name="executorId" label="任务负责人" rules={[{ required: true, message: '请选择任务负责人' }]}>
             <Select
@@ -269,18 +248,16 @@ const ProjectTaskExecutionsTab: React.FC<Props> = ({ projectId, taskExecutions, 
             const memberIds = (values.memberIds || []) as string[];
             const executorName = usersById.get(executorId)?.name || editingTask.executorName;
             const memberNames = memberIds.map((id) => usersById.get(id)?.name).filter(Boolean) as string[];
-
-            const groupId = values.groupId ? String(values.groupId) : undefined;
-            const groupName = groupId ? taskGroupsById.get(groupId)?.name : undefined;
+            const period = values.period as [dayjs.Dayjs, dayjs.Dayjs];
 
             updateProjectTaskExecution(projectId, editingTask.id, {
               taskName: String(values.taskName || '').trim(),
-              groupId,
-              groupName,
               executorId,
               executorName,
               memberIds,
               memberNames,
+              startTime: period?.[0] ? dayjs(period[0]).format('YYYY-MM-DD HH:mm') : undefined,
+              endTime: period?.[1] ? dayjs(period[1]).format('YYYY-MM-DD HH:mm') : undefined,
             });
 
             message.success('已保存');
@@ -294,8 +271,8 @@ const ProjectTaskExecutionsTab: React.FC<Props> = ({ projectId, taskExecutions, 
           <Form.Item name="taskName" label="任务名称" rules={[{ required: true, message: '请输入任务名称' }]}>
             <Input placeholder="请输入任务名称" />
           </Form.Item>
-          <Form.Item name="groupId" label="任务分组（可选）">
-            <Select placeholder="请选择任务分组" options={groupOptions} allowClear />
+          <Form.Item name="period" label="任务执行周期" rules={[{ required: true, message: '请选择任务执行周期' }]}>
+            <RangePicker showTime={{ format: 'HH:mm' }} format="YYYY-MM-DD HH:mm" style={{ width: '100%' }} />
           </Form.Item>
           <Form.Item name="executorId" label="任务负责人" rules={[{ required: true, message: '请选择任务负责人' }]}>
             <Select
@@ -311,106 +288,6 @@ const ProjectTaskExecutionsTab: React.FC<Props> = ({ projectId, taskExecutions, 
             />
           </Form.Item>
         </Form>
-      </Modal>
-
-      <Modal
-        title="任务分组设置"
-        open={groupOpen}
-        footer={null}
-        onCancel={() => {
-          setGroupOpen(false);
-          setGroupEditing(null);
-          groupForm.resetFields();
-        }}
-      >
-        <Form
-          form={groupForm}
-          layout="vertical"
-          style={{ marginTop: 8 }}
-          initialValues={{ name: '', leaderId: undefined }}
-          onFinish={(values) => {
-            const name = String(values.name || '').trim();
-            const leaderId = String(values.leaderId || '');
-            if (!name || !leaderId) return;
-
-            if (groupEditing) {
-              updateProjectTaskGroup(projectId, groupEditing.id, { name, leaderId });
-              message.success('已保存分组');
-            } else {
-              addProjectTaskGroup(projectId, { name, leaderId });
-              message.success('已新增分组');
-            }
-
-            setGroupEditing(null);
-            groupForm.resetFields();
-          }}
-        >
-          <Space size={12} style={{ width: '100%' }}>
-            <Form.Item name="name" label="分组名称" rules={[{ required: true, message: '请输入分组名称' }]} style={{ flex: 1 }}>
-              <Input placeholder="例如：安保 / 设计 / 维修 / 布展" />
-            </Form.Item>
-            <Form.Item name="leaderId" label="组长" rules={[{ required: true, message: '请选择组长' }]} style={{ width: 220 }}>
-              <Select
-                placeholder="请选择组长"
-                options={activeUsers.map((u) => ({ label: u.name, value: u.id }))}
-              />
-            </Form.Item>
-            <Form.Item label=" " style={{ width: 88 }}>
-              <Button type="primary" htmlType="submit" style={{ width: '100%' }}>
-                {groupEditing ? '保存' : '新增'}
-              </Button>
-            </Form.Item>
-          </Space>
-        </Form>
-
-        <Table<ProjectTaskGroup>
-          size="small"
-          rowKey="id"
-          pagination={false}
-          dataSource={taskGroups}
-          locale={{ emptyText: '暂无分组' }}
-          columns={[
-            { title: '分组名称', dataIndex: 'name', key: 'name' },
-            { title: '组长', dataIndex: 'leaderName', key: 'leaderName', width: 120 },
-            {
-              title: '操作',
-              key: 'actions',
-              width: 140,
-              render: (_: any, g: ProjectTaskGroup) => (
-                <Space size={8}>
-                  <Button
-                    size="small"
-                    type="link"
-                    onClick={() => {
-                      setGroupEditing(g);
-                      groupForm.setFieldsValue({ name: g.name, leaderId: g.leaderId });
-                    }}
-                  >
-                    编辑
-                  </Button>
-                  <Popconfirm
-                    title="确认删除该分组？"
-                    okText="删除"
-                    cancelText="取消"
-                    okButtonProps={{ danger: true }}
-                    onConfirm={() => {
-                      removeProjectTaskGroup(projectId, g.id);
-                      message.success('已删除分组');
-                      if (groupEditing?.id === g.id) {
-                        setGroupEditing(null);
-                        groupForm.resetFields();
-                      }
-                    }}
-                  >
-                    <Button size="small" type="link" danger>
-                      删除
-                    </Button>
-                  </Popconfirm>
-                </Space>
-              ),
-            },
-          ]}
-        />
       </Modal>
 
       <Modal

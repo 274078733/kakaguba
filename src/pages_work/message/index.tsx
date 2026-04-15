@@ -5,7 +5,7 @@ import { useStore } from '../../store';
 
 const MessageIndex: React.FC = () => {
   const navigate = useNavigate();
-  const { systemMessages, systemMessageReadIds } = useStore();
+  const { systemMessages, systemMessageReadIds, markSystemMessageRead } = useStore();
 
   const systemUnreadCount = useMemo(() => {
     return systemMessages.filter((m) => !systemMessageReadIds.includes(m.id)).length;
@@ -22,7 +22,14 @@ const MessageIndex: React.FC = () => {
             return (
               <List.Item
                 style={{ padding: '14px 16px', cursor: 'pointer' }}
-                onClick={() => navigate(`/mobile/message/system/${item.id}`)}
+                onClick={() => {
+                  markSystemMessageRead(item.id);
+                  if (item.bizType === 'project_work_task' && item.bizId) {
+                    navigate(`/mobile/project-work/my-task/detail?taskId=${encodeURIComponent(item.bizId)}&from=${encodeURIComponent('/mobile/message')}`);
+                    return;
+                  }
+                  navigate(`/mobile/message/system/${item.id}`);
+                }}
               >
                 <List.Item.Meta
                   title={

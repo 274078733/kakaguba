@@ -51,6 +51,8 @@ export interface ProjectTaskExecution {
   executorName: string;
   memberIds?: string[];
   memberNames?: string[];
+  startTime?: string;
+  endTime?: string;
   photos: string[];
   completedTime?: string;
   status: 'pending' | 'completed';
@@ -98,6 +100,8 @@ export interface Project {
   completionTime?: string;
   completionConfirmedById?: string;
   completionConfirmedByName?: string;
+  punchCheckInTime?: string;
+  punchCheckOutTime?: string;
   exceptionNote?: string;
   exceptionPhotos?: string[];
   exceptionTime?: string;
@@ -217,7 +221,7 @@ export interface MakeupCardRequest {
   canceledByName?: string;
 }
 
-export type SystemMessageBizType = 'request' | 'task' | 'project' | 'notice' | 'other';
+export type SystemMessageBizType = 'request' | 'task' | 'project' | 'notice' | 'project_work_task' | 'other';
 
 export interface SystemMessage {
   id: string;
@@ -241,6 +245,17 @@ export interface Notice {
 
 export type ProjectWorkTaskStatus = 'todo' | 'doing' | 'done';
 
+export interface ProjectWorkTaskProcessRecord {
+  id: string;
+  taskId: string;
+  text: string;
+  photos: string[];
+  createdAt: string;
+  updatedAt?: string;
+  createdById?: string;
+  createdByName?: string;
+}
+
 export interface ProjectWorkTask {
   id: string;
   projectId: string;
@@ -248,8 +263,12 @@ export interface ProjectWorkTask {
   memberIds: string[];
   assigneeUserId: string;
   status: ProjectWorkTaskStatus;
+  startTime?: string;
+  endTime?: string;
   dueAt?: string;
+  confirmedAt?: string;
   completedAt?: string;
   completionRemark?: string;
   completionPhotos?: string[];
+  processRecords?: ProjectWorkTaskProcessRecord[];
 }

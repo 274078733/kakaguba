@@ -13,16 +13,15 @@ import {
   Chart as ChartJS,
   CategoryScale,
   LinearScale,
-  PointElement,
-  LineElement,
+  BarElement,
   Tooltip,
   Legend,
 } from 'chart.js';
-import { Line } from 'react-chartjs-2';
+import { Bar } from 'react-chartjs-2';
 
 const { Text } = Typography;
 
-ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip, Legend);
+ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip, Legend);
 
 const Home: React.FC = () => {
   const navigate = useNavigate();
@@ -102,13 +101,15 @@ const Home: React.FC = () => {
 
   const kpis = [
     {
-      title: '今日打卡考勤',
+      title: '今日考勤',
       icon: <TeamOutlined />,
       color: '#10B981',
       items: [
-        { label: '总人数', value: `${allCheckedUsers.size}` },
-        { label: '内勤', value: `${officeCheckedUsers.size}` },
-        { label: '外勤', value: `${fieldCheckedUsers.size}` },
+        { label: '迟到人数', value: `${todayLateCount}` },
+        { label: '缺勤人数', value: `${todayAbsentCount}` },
+        { label: '加班人数', value: `${todayOvertimeCount}` },
+        { label: '请假人数', value: `${todayLeaveCount}` },
+        { label: '调休人数', value: `${todayCompensatoryCount}` },
       ],
     },
     {
@@ -119,16 +120,6 @@ const Home: React.FC = () => {
         { label: '进行中', value: `${projectActiveCount}` },
         { label: '待开始', value: `${projectPendingCount}` },
         { label: '已完结', value: `${projectCompletedCount}` },
-      ],
-    },
-    {
-      title: '今日人员状态',
-      icon: <CalendarOutlined />,
-      color: '#F59E0B',
-      items: [
-        { label: '迟到缺勤', value: `${todayLateCount}/${todayAbsentCount}` },
-        { label: '加班', value: `${todayOvertimeCount}` },
-        { label: '请假调休', value: `${todayLeaveCount}/${todayCompensatoryCount}` },
       ],
     },
     {
@@ -234,38 +225,58 @@ const Home: React.FC = () => {
       labels: attendanceSeries.labels,
       datasets: [
         {
-          label: '全部',
-          data: attendanceSeries.allRates,
-          borderColor: '#007AFF',
-          backgroundColor: 'rgba(0,122,255,0.12)',
-          borderWidth: 1,
+          label: '迟到人数',
+          data: attendanceSeries.dailyStats.map((d) => d.lateCount),
+          borderColor: '#D97706',
+          backgroundColor: '#D97706',
+          borderWidth: 0,
           tension: 0.35,
           pointRadius: 2,
           pointHoverRadius: 4,
         },
         {
-          label: '内勤',
-          data: attendanceSeries.officeRates,
-          borderColor: '#10B981',
-          backgroundColor: 'rgba(16,185,129,0.12)',
-          borderWidth: 1,
+          label: '缺勤人数',
+          data: attendanceSeries.dailyStats.map((d) => d.absentCount),
+          borderColor: '#DC2626',
+          backgroundColor: '#DC2626',
+          borderWidth: 0,
           tension: 0.35,
           pointRadius: 2,
           pointHoverRadius: 4,
         },
         {
-          label: '外勤',
-          data: attendanceSeries.fieldRates,
-          borderColor: '#F59E0B',
-          backgroundColor: 'rgba(245,158,11,0.14)',
-          borderWidth: 1,
+          label: '加班人数',
+          data: attendanceSeries.dailyStats.map((d) => d.overtimeCount),
+          borderColor: '#7C3AED',
+          backgroundColor: '#7C3AED',
+          borderWidth: 0,
+          tension: 0.35,
+          pointRadius: 2,
+          pointHoverRadius: 4,
+        },
+        {
+          label: '请假人数',
+          data: attendanceSeries.dailyStats.map((d) => d.leaveCount),
+          borderColor: '#0E7490',
+          backgroundColor: '#0E7490',
+          borderWidth: 0,
+          tension: 0.35,
+          pointRadius: 2,
+          pointHoverRadius: 4,
+        },
+        {
+          label: '调休人数',
+          data: attendanceSeries.dailyStats.map((d) => d.compCount),
+          borderColor: '#059669',
+          backgroundColor: '#059669',
+          borderWidth: 0,
           tension: 0.35,
           pointRadius: 2,
           pointHoverRadius: 4,
         },
       ],
     };
-  }, [attendanceSeries]);
+  }, [attendanceSeries.dailyStats, attendanceSeries.labels]);
 
   const chartOptions = React.useMemo(() => {
     return {
@@ -280,41 +291,16 @@ const Home: React.FC = () => {
             color: '#4B5E71',
           },
         },
-        tooltip: {
-          callbacks: {
-            title: (items: any[]) => {
-              const idx = items?.[0]?.dataIndex ?? 0;
-              const day = (idx + 1);
-              return `${selectedYear}年${selectedMonth}月${day}日`;
-            },
-            label: (ctx: any) => {
-              const v = ctx.parsed?.y ?? 0;
-              return `${ctx.dataset.label}：${v}%`;
-            },
-            afterBody: (items: any[]) => {
-              const idx = items?.[0]?.dataIndex ?? 0;
-              const s = attendanceSeries.dailyStats[idx];
-              if (!s) return [];
-              return [
-                `出勤率：${s.allRate}%`,
-                `出勤人数：${s.attendanceCount}/${headcount}`,
-                `缺勤人数：${s.absentCount}`,
-                `迟到人数：${s.lateCount}`,
-                `早退人数：${s.earlyLeaveCount}`,
-                `请假人数：${s.leaveCount}`,
-                `调休人数：${s.compCount}`,
-                `加班人数：${s.overtimeCount}`,
-              ];
-            },
-          },
-        },
+        tooltip: { enabled: false },
+      },
+      interaction: {
+        mode: 'index' as const,
+        intersect: false,
       },
       scales: {
         y: {
-          min: 0,
-          max: 100,
           ticks: {
-            callback: (value: any) => `${value}%`,
+            callback: (value: any) => `${value}人`,
             color: '#4B5E71',
           },
           grid: {
@@ -331,18 +317,18 @@ const Home: React.FC = () => {
         },
       },
     };
-  }, [attendanceSeries.dailyStats, headcount, selectedMonth, selectedYear]);
+  }, []);
 
   return (
     <div style={{ padding: '0 0 24px 0' }}>
       <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
         {kpis.map((kpi, index) => (
-          <Col xs={24} sm={12} lg={6} key={index}>
-            <Card 
-              variant="borderless" 
-              hoverable 
-              style={{ 
-                background: '#FFFFFF', 
+          <Col xs={24} sm={12} lg={index === 0 ? 12 : 6} key={index}>
+            <Card
+              variant="borderless"
+              hoverable
+              style={{
+                background: '#FFFFFF',
                 border: '1px solid #CBD5E1',
                 boxShadow: '0 4px 12px rgba(0,0,0,0.03)',
                 minHeight: 132,
@@ -370,11 +356,41 @@ const Home: React.FC = () => {
                   </div>
                 </div>
 
-                <div style={{ marginLeft: 48, display: 'flex', flexWrap: 'wrap', gap: 14 }}>
+                <div style={{ marginLeft: 48, display: 'flex', flexWrap: 'nowrap', gap: 14, overflowX: 'auto' }}>
                   {kpi.items.map((item) => (
-                    <div key={item.label} style={{ minWidth: 90 }}>
-                      <div style={{ fontSize: 14, color: '#4B5E71', lineHeight: '20px', marginBottom: 6 }}>{item.label}</div>
-                      <div style={{ fontSize: 16, color: '#1A2B3C', fontWeight: 700, lineHeight: '24px' }}>{item.value}</div>
+                    <div
+                      key={item.label}
+                      style={{
+                        flex: 1,
+                        minWidth: 0,
+                      }}
+                    >
+                      <div
+                        style={{
+                          fontSize: 14,
+                          color: '#4B5E71',
+                          lineHeight: '20px',
+                          marginBottom: 6,
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                        }}
+                      >
+                        {item.label}
+                      </div>
+                      <div
+                        style={{
+                          fontSize: 16,
+                          color: '#1A2B3C',
+                          fontWeight: 700,
+                          lineHeight: '24px',
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                        }}
+                      >
+                        {item.value}
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -386,14 +402,14 @@ const Home: React.FC = () => {
 
       <Row gutter={[16, 16]}>
         <Col xs={24} lg={16}>
-          <Card 
-            title={<span style={{ color: '#1A2B3C' }}>考勤统计</span>} 
-            variant="borderless" 
-            style={{ 
-              background: '#FFFFFF', 
-              height: '100%', 
+          <Card
+            title={<span style={{ color: '#1A2B3C' }}>考勤统计（人数）</span>}
+            variant="borderless"
+            style={{
+              background: '#FFFFFF',
+              height: '100%',
               border: '1px solid #CBD5E1',
-              boxShadow: '0 4px 12px rgba(0,0,0,0.03)' 
+              boxShadow: '0 4px 12px rgba(0,0,0,0.03)'
             }}
             extra={(
               <Space size={8}>
@@ -423,24 +439,24 @@ const Home: React.FC = () => {
             )}
           >
             <div style={{ height: 320 }}>
-              <Line data={chartData as any} options={chartOptions as any} />
+              <Bar data={chartData as any} options={chartOptions as any} />
             </div>
             <div style={{ marginTop: 12 }}>
               <Text type="secondary" style={{ fontSize: 12 }}>
-                出勤率 = 当日有打卡记录人数 ÷ {headcount} × 100%；全部 = 内勤 + 外勤去重。
+                单位：人。
               </Text>
             </div>
           </Card>
         </Col>
         <Col xs={24} lg={8}>
-          <Card 
-            title={<span style={{ color: '#1A2B3C' }}>工作待办</span>} 
-            variant="borderless" 
-            style={{ 
-              background: '#FFFFFF', 
-              height: '100%', 
+          <Card
+            title={<span style={{ color: '#1A2B3C' }}>工作待办</span>}
+            variant="borderless"
+            style={{
+              background: '#FFFFFF',
+              height: '100%',
               border: '1px solid #CBD5E1',
-              boxShadow: '0 4px 12px rgba(0,0,0,0.03)' 
+              boxShadow: '0 4px 12px rgba(0,0,0,0.03)'
             }}
             extra={<Text type="secondary">共 {workTodoTotalCount} 条</Text>}
           >

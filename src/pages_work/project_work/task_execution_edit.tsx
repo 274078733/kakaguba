@@ -1,7 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Button, Card, Input, Modal, Result, Select, message } from 'antd';
+import { Button, Card, DatePicker, Input, Modal, Result, Select, message } from 'antd';
+import dayjs from 'dayjs';
 import { useStore } from '../../store';
+
+const { RangePicker } = DatePicker;
 
 const TaskExecutionEdit: React.FC = () => {
   const navigate = useNavigate();
@@ -23,6 +26,9 @@ const TaskExecutionEdit: React.FC = () => {
   const [title, setTitle] = useState(task?.title || '');
   const [assigneeUserId, setAssigneeUserId] = useState<string | undefined>(task?.assigneeUserId);
   const [memberIds, setMemberIds] = useState<string[]>(task?.memberIds || []);
+  const [period, setPeriod] = useState<any>(
+    task?.startTime && task?.endTime ? [dayjs(task.startTime), dayjs(task.endTime)] : undefined
+  );
 
   if (!projectId || !project) {
     return <Result status="404" title="未找到项目" subTitle="请从项目详情进入" />;
@@ -47,14 +53,22 @@ const TaskExecutionEdit: React.FC = () => {
       return;
     }
 
+    if (!period || !period[0] || !period[1]) {
+      message.warning('请选择任务执行周期');
+      return;
+    }
+
+    const startTime = dayjs(period[0]).format('YYYY-MM-DD HH:mm');
+    const endTime = dayjs(period[1]).format('YYYY-MM-DD HH:mm');
+
     if (task) {
-      updateProjectWorkTask(task.id, { title: trimmed, assigneeUserId, memberIds });
+      updateProjectWorkTask(task.id, { title: trimmed, assigneeUserId, memberIds, startTime, endTime });
       message.success('已保存');
       backTo();
       return;
     }
 
-    addProjectWorkTask({ projectId, title: trimmed, assigneeUserId, memberIds, status: 'todo' });
+    addProjectWorkTask({ projectId, title: trimmed, assigneeUserId, memberIds, status: 'todo', startTime, endTime });
     message.success('已新增');
     backTo();
   };
@@ -109,6 +123,17 @@ const TaskExecutionEdit: React.FC = () => {
           />
         </div>
 
+        <div style={{ marginTop: 16 }}>
+          <div style={{ fontSize: 12, color: '#646A73', marginBottom: 6 }}>任务执行周期</div>
+          <RangePicker
+            value={period}
+            showTime={{ format: 'HH:mm' }}
+            format="YYYY-MM-DD HH:mm"
+            style={{ width: '100%' }}
+            onChange={(v) => setPeriod(v)}
+          />
+        </div>
+
         <div style={{ marginTop: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
           <Button type="primary" block style={{ height: 44, borderRadius: 12 }} onClick={onSave}>
             {task ? '保存' : '新增'}
@@ -128,4 +153,3 @@ const TaskExecutionEdit: React.FC = () => {
 };
 
 export default TaskExecutionEdit;
-

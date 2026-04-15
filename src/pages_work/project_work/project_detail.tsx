@@ -1,31 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Avatar, Button, Card, Image, Input, List, Popconfirm, Result, Space, Tabs, Tag, Upload, message } from 'antd';
-import type { UploadFile } from 'antd/es/upload/interface';
-import { CameraOutlined } from '@ant-design/icons';
+import { Avatar, Button, Card, Dropdown, Image, List, Modal, Popconfirm, Result, Space, Tabs, Tag, message } from 'antd';
+import { EllipsisOutlined } from '@ant-design/icons';
 import { useStore } from '../../store';
-
-const statusColor: Record<string, string> = {
-  todo: 'default',
-  doing: 'processing',
-  done: 'success',
-};
-
-const statusText: Record<string, string> = {
-  todo: '待办',
-  doing: '进行中',
-  done: '已完成',
-};
-
-const myTaskStatusColor: Record<string, string> = {
-  undone: 'default',
-  done: 'success',
-};
-
-const myTaskStatusText: Record<string, string> = {
-  undone: '未完成',
-  done: '已完成',
-};
 
 const projectStatusColor: Record<string, string> = {
   pending: 'default',
@@ -41,20 +18,11 @@ const projectStatusText: Record<string, string> = {
   cancelled: '已取消',
 };
 
-const fileToDataUrl = (file: File) =>
-  new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result || ''));
-    reader.onerror = () => reject(new Error('read_failed'));
-    reader.readAsDataURL(file);
-  });
-
 const ProjectWorkDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
-  const taskIdParam = searchParams.get('taskId');
   const tabParam = searchParams.get('tab');
   const activeTab = tabParam === 'my' ? 'executions' : tabParam || 'executions';
   const {
@@ -64,9 +32,7 @@ const ProjectWorkDetail: React.FC = () => {
     projectWorkTasks,
     deviceTypes,
     deviceItems,
-    addProjectExceptionFeedback,
     clearProjectLegacyException,
-    completeProjectWorkTask,
     deleteProjectWorkTask,
     removeProjectExceptionFeedback,
   } = useStore();
@@ -79,15 +45,6 @@ const ProjectWorkDetail: React.FC = () => {
       .filter((t) => t.projectId === id && t.assigneeUserId === currentUser.id)
       .sort((a, b) => (a.status === b.status ? (String(a.dueAt || '') > String(b.dueAt || '') ? 1 : -1) : a.status > b.status ? 1 : -1));
   }, [currentUser.id, id, projectWorkTasks]);
-
-  const myTask = useMemo(() => {
-    if (taskIdParam) {
-      const hit = myTasks.find((t) => t.id === taskIdParam);
-      if (hit) return hit;
-    }
-    const active = myTasks.find((t) => t.status !== 'done');
-    return active || myTasks[0];
-  }, [myTasks, taskIdParam]);
 
   const allTasks = useMemo(() => {
     if (!id) return [];
@@ -110,10 +67,6 @@ const ProjectWorkDetail: React.FC = () => {
       })
       .sort((a, b) => b.count - a.count);
   }, [deviceItems, deviceTypes, id]);
-
-  const [remark, setRemark] = useState('');
-  const [fileList, setFileList] = useState<UploadFile[]>([]);
-  const [submitting, setSubmitting] = useState(false);
 
   const usersById = useMemo(() => new Map(users.map((u) => [u.id, u])), [users]);
 
@@ -154,40 +107,6 @@ const ProjectWorkDetail: React.FC = () => {
     }
     return list.sort((a, b) => (a.createdAt > b.createdAt ? -1 : a.createdAt < b.createdAt ? 1 : 0));
   }, [project.exceptionFeedbacks, project.exceptionNote, project.exceptionPhotos, project.exceptionTime, project.completionTime, project.completionConfirmedById, project.completionConfirmedByName, project.id, project.managerId, project.managerName]);
-
-  useEffect(() => {
-    const nextRemark = myTask?.completionRemark || '';
-    const nextFiles: UploadFile[] = (myTask?.completionPhotos || []).map((url, idx) => ({
-      uid: `${myTask.id}-photo-${idx}`,
-      name: `photo_${idx + 1}.jpg`,
-      status: 'done',
-      url,
-    }));
-    setRemark(nextRemark);
-    setFileList(nextFiles);
-  }, [myTask?.completionPhotos, myTask?.completionRemark, myTask?.id]);
-
-  const submitCompletion = async () => {
-    if (!myTask) return;
-    const existingUrls = fileList
-      .map((f) => (typeof f.url === 'string' ? f.url : undefined))
-      .filter(Boolean) as string[];
-    const newFiles = fileList.map((f) => f.originFileObj).filter(Boolean) as File[];
-
-    if (existingUrls.length === 0 && newFiles.length === 0) {
-      message.warning('请先拍照上传至少 1 张图片');
-      return;
-    }
-
-    setSubmitting(true);
-    try {
-      const photos = [...existingUrls, ...(await Promise.all(newFiles.map((f) => fileToDataUrl(f))))];
-      completeProjectWorkTask(myTask.id, { photos, remark: remark.trim() || undefined });
-      message.success(myTask.status === 'done' ? '已提交修改' : '已完成');
-    } finally {
-      setSubmitting(false);
-    }
-  };
 
   if (!project || !id) {
     return <Result status="404" title="未找到该项目" subTitle="该项目可能已被删除" />;
@@ -268,45 +187,61 @@ const ProjectWorkDetail: React.FC = () => {
                         .map((uid) => usersById.get(uid)?.name)
                         .filter(Boolean) as string[];
                       const memberText = members.length ? members.join('、') : '-';
+                      const periodText = t.startTime && t.endTime ? `${t.startTime} ~ ${t.endTime}` : '-';
 
                       return (
                         <List.Item
                           style={{ padding: '14px 16px' }}
                           actions={[
-                            <Button
-                              key="edit"
-                              type="link"
-                              onClick={() => {
-                                const from = `${location.pathname}${location.search}`;
-                                navigate(
-                                  `/mobile/project-work/task-execution-edit?projectId=${encodeURIComponent(project.id)}&taskId=${encodeURIComponent(t.id)}&from=${encodeURIComponent(from)}`
-                                );
+                            <Dropdown
+                              key="more"
+                              trigger={['click']}
+                              menu={{
+                                items: [
+                                  { key: 'edit', label: '编辑' },
+                                  { key: 'delete', label: <span style={{ color: '#FF4D4F' }}>删除</span> },
+                                ],
+                                onClick: ({ key }) => {
+                                  if (key === 'edit') {
+                                    const from = `${location.pathname}${location.search}`;
+                                    navigate(
+                                      `/mobile/project-work/task-execution-edit?projectId=${encodeURIComponent(project.id)}&taskId=${encodeURIComponent(t.id)}&from=${encodeURIComponent(from)}`
+                                    );
+                                  }
+                                  if (key === 'delete') {
+                                    Modal.confirm({
+                                      title: '确认删除该任务？',
+                                      content: '删除后不可恢复。',
+                                      okText: '删除',
+                                      cancelText: '取消',
+                                      okButtonProps: { danger: true },
+                                      onOk: () => {
+                                        deleteProjectWorkTask(t.id);
+                                        message.success('已删除任务');
+                                      },
+                                    });
+                                  }
+                                },
                               }}
                             >
-                              编辑
-                            </Button>,
-                            <Popconfirm
-                              key="del"
-                              title="确认删除该任务？"
-                              okText="删除"
-                              cancelText="取消"
-                              okButtonProps={{ danger: true }}
-                              onConfirm={() => {
-                                deleteProjectWorkTask(t.id);
-                                message.success('已删除任务');
-                              }}
-                            >
-                              <Button type="link" danger>
-                                删除
-                              </Button>
-                            </Popconfirm>,
+                              <Button type="text" icon={<EllipsisOutlined />} onClick={(e) => e.stopPropagation()} />
+                            </Dropdown>,
                           ]}
                         >
-                          <div style={{ width: '100%' }}>
+                          <div
+                            style={{ width: '100%', cursor: 'pointer' }}
+                            onClick={() => {
+                              const from = `${location.pathname}${location.search}`;
+                              navigate(
+                                `/mobile/project-work/task-execution-detail?taskId=${encodeURIComponent(t.id)}&from=${encodeURIComponent(from)}`
+                              );
+                            }}
+                          >
                             <div style={{ fontSize: 14, fontWeight: 600, color: '#1F2329' }}>{t.title}</div>
                             <div style={{ marginTop: 6, display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, color: '#646A73' }}>
                               <div>{`任务负责人：${leaderName}`}</div>
                               <div>{`任务成员：${memberText}`}</div>
+                              <div>{`任务执行周期：${periodText}`}</div>
                             </div>
                           </div>
                         </List.Item>

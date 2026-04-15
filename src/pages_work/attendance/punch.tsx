@@ -11,12 +11,15 @@ const AttendancePunch: React.FC = () => {
   const modeParam = searchParams.get('mode');
   const area: 'office' | 'field' = modeParam === 'field' ? 'field' : 'office';
 
-  const { currentUser, mobileAttendanceRecords, punchFieldAttendance, punchOfficeAttendance } = useStore();
+  const { currentUser, mobileAttendanceRecords, punchFieldAttendance, punchOfficeAttendance, projects } = useStore();
   const [loading, setLoading] = useState(false);
   const [inRange, setInRange] = useState(true);
   const [fileList, setFileList] = useState<UploadFile[]>([]);
   const [remark, setRemark] = useState('');
   const todayKey = dayjs().format('YYYY-MM-DD');
+
+  const [locationText, setLocationText] = useState(area === 'office' ? '公司总部（示例）' : '定位中…');
+  const [locating, setLocating] = useState(false);
 
   const todayRecord = useMemo(() => {
     return mobileAttendanceRecords
@@ -33,6 +36,30 @@ const AttendancePunch: React.FC = () => {
   const areaLabel = area === 'office' ? '办公区' : '外勤';
   const effectiveInRange = area === 'field' ? true : inRange;
 
+  const punchTypeText = useMemo(() => {
+    const d = dayjs();
+    const isWeekend = d.day() === 0 || d.day() === 6;
+    return isWeekend ? '节假日打卡' : '工作日打卡';
+  }, []);
+
+  const relatedProjectNames = useMemo(() => {
+    if (!locationText || area !== 'field') return [] as string[];
+    const normalized = String(locationText).replace(/\s+/g, '').toLowerCase();
+    return projects
+      .filter((p) => p.status === 'active' || p.status === 'pending')
+      .filter((p) => {
+        const locs = p.locations || [];
+        return locs.some((x) => {
+          const lx = String(x || '').replace(/\s+/g, '').toLowerCase();
+          if (!lx) return false;
+          if (normalized.includes(lx)) return true;
+          if (lx.includes(normalized)) return true;
+          return false;
+        });
+      })
+      .map((p) => p.name);
+  }, [area, locationText, projects]);
+
   const fileToDataUrl = (file: File) =>
     new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
@@ -41,15 +68,49 @@ const AttendancePunch: React.FC = () => {
       reader.readAsDataURL(file);
     });
 
-  const refreshRange = async () => {
+  const refreshRange = React.useCallback(async () => {
     setLoading(true);
     try {
       setInRange(Math.random() > 0.2);
-      message.success('已刷新定位');
+      if (area === 'field') {
+        if (!('geolocation' in navigator)) {
+          setLocationText('当前环境不支持定位');
+          message.warning('当前环境不支持定位');
+          return;
+        }
+        setLocating(true);
+        const pos = await new Promise<GeolocationPosition>((resolve, reject) => {
+          navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 8000 });
+        });
+
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(
+          String(lat)
+        )}&lon=${encodeURIComponent(String(lng))}`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('reverse_failed');
+        const data = await res.json();
+        const address = String(data?.display_name || '');
+        setLocationText(address || '未获取到地址');
+        message.success('已刷新定位');
+      } else {
+        message.success('已刷新定位');
+      }
     } finally {
+      if (area === 'field') {
+        setLocationText('定位失败');
+        message.warning('定位失败，可重试');
+      }
       setLoading(false);
+      setLocating(false);
     }
-  };
+  }, [area]);
+
+
+  React.useEffect(() => {
+    if (area !== 'field') return;
+  }, [area, refreshRange]);
 
   return (
     <div style={{ backgroundColor: '#F6F7FB', minHeight: '100%', padding: 16 }}>
@@ -139,20 +200,31 @@ const AttendancePunch: React.FC = () => {
       <div style={{ marginTop: 12 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, flexWrap: 'wrap' }}>
           <span style={{ fontSize: 12, color: '#646A73' }}>
-            打卡地点：{area === 'office' ? '公司总部（示例）' : '外勤打卡点（示例）'}
+            打卡地点：{area === 'office' ? '公司总部（示例）' : locationText}
           </span>
           <Button type="link" size="small" icon={<ReloadOutlined />} loading={loading} onClick={refreshRange}>
             刷新
           </Button>
         </div>
+        {area === 'field' ? (
+          <div style={{ marginTop: 6, fontSize: 12, color: '#646A73', textAlign: 'center' }}>
+            关联项目：{relatedProjectNames.length ? relatedProjectNames.join('、') : '-'}
+          </div>
+        ) : null}
         <div style={{ marginTop: 6, fontSize: 12, color: '#646A73', textAlign: 'center' }}>
           <Tag color={area === 'office' ? 'processing' : 'warning'} style={{ marginInlineEnd: 6 }}>
             {areaLabel}
+          </Tag>
+          <Tag color={punchTypeText === '节假日打卡' ? 'warning' : 'processing'} style={{ marginInlineEnd: 6 }}>
+            {punchTypeText}
           </Tag>
           <Tag color={effectiveInRange ? 'success' : 'error'} style={{ marginInlineEnd: 0 }}>
             {effectiveInRange ? '在打卡范围内' : '不在打卡范围内'}
           </Tag>
         </div>
+        {area === 'field' && locating ? (
+          <div style={{ marginTop: 6, fontSize: 12, color: '#86909C', textAlign: 'center' }}>定位中…</div>
+        ) : null}
       </div>
     </div>
   );

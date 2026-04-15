@@ -61,7 +61,7 @@ const MobileLogin: React.FC = () => {
             fontWeight: 500,
           }}
         >
-          企业内部管理系统登录
+          企业办公管理系统
         </div>
 
         <div
@@ -75,26 +75,7 @@ const MobileLogin: React.FC = () => {
               'radial-gradient(900px 360px at 50% -30%, rgba(43,110,242,0.22), rgba(43,110,242,0) 60%), #F6F7FB',
           }}
         >
-          <div style={{ paddingTop: 18, paddingBottom: 14 }}>
-            <div
-              style={{
-                width: 56,
-                height: 56,
-                borderRadius: 16,
-                background: 'linear-gradient(135deg, #2B6EF2 0%, #00C6FF 100%)',
-                boxShadow: '0 10px 20px rgba(43,110,242,0.22)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: '#fff',
-                fontWeight: 800,
-                fontSize: 18,
-                letterSpacing: 1,
-              }}
-            >
-              OA
-            </div>
-          </div>
+          <div style={{ paddingTop: 18, paddingBottom: 14 }} />
 
           <div
             style={{
@@ -129,7 +110,7 @@ const MobileLogin: React.FC = () => {
             </Form>
           </div>
 
-          <div style={{ marginTop: 14, fontSize: 12, color: '#86909C', textAlign: 'center' }}>© 企业内部管理系统</div>
+          <div style={{ marginTop: 14, fontSize: 12, color: '#86909C', textAlign: 'center' }}>© 企业办公管理系统</div>
         </div>
       </div>
     </div>

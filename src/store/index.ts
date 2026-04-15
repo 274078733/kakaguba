@@ -15,6 +15,7 @@ import {
   ProjectTaskGroup,
   ProjectTaskExecution,
   ProjectWorkTask,
+  ProjectWorkTaskProcessRecord,
   SystemMessage,
   User,
 } from '../types';
@@ -46,6 +47,8 @@ interface MockStore {
   overtimeRequests: OvertimeRequest[];
   makeupCardRequests: MakeupCardRequest[];
 
+  annualLeaveEnabled: boolean;
+
   mobileTasks: any[];
   mobileCompletions: any[];
 
@@ -61,7 +64,16 @@ interface MockStore {
   setAttendanceRecords: (records: AttendanceRecord[]) => void;
   setMobileAttendanceRecords: (records: AttendanceRecord[]) => void;
   setProjects: (projects: Project[]) => void;
-  createProject: (payload: { name: string; managerId: string; startTime: string; endTime: string; locations: string[]; description?: string }) => void;
+  createProject: (payload: {
+    name: string;
+    managerId: string;
+    startTime: string;
+    endTime: string;
+    locations: string[];
+    description?: string;
+    punchCheckInTime?: string;
+    punchCheckOutTime?: string;
+  }) => void;
   setProjectCreateDraft: (draft: Partial<ProjectCreateDraft>) => void;
   clearProjectCreateDraft: () => void;
   setDeviceTypes: (types: DeviceType[]) => void;
@@ -80,11 +92,20 @@ interface MockStore {
   updateLeaveRequest: (id: string, patch: Partial<LeaveRequest>) => void;
   updateOvertimeRequest: (id: string, patch: Partial<OvertimeRequest>) => void;
   updateMakeupCardRequest: (id: string, patch: Partial<MakeupCardRequest>) => void;
+  setAnnualLeaveEnabled: (enabled: boolean) => void;
   completeMobileTask: (id: string, data: { remark?: string, photos?: string[] }) => void;
   updateMobileTaskStatus: (id: string, status: 'todo' | 'doing' | 'done') => void;
   confirmMobileCompletion: (id: string, data: { opinion?: string, isApproved: boolean }) => void;
 
-  completeProjectWorkTask: (id: string, data: { photos: string[]; remark?: string }) => void;
+  confirmProjectWorkTask: (id: string) => { ok: boolean; message: string };
+  addProjectWorkTaskProcessRecord: (taskId: string, payload: { text: string; photos: string[] }) => { ok: boolean; message: string; recordId?: string };
+  updateProjectWorkTaskProcessRecord: (
+    taskId: string,
+    recordId: string,
+    patch: Partial<Pick<ProjectWorkTaskProcessRecord, 'text' | 'photos'>>
+  ) => { ok: boolean; message: string };
+  deleteProjectWorkTaskProcessRecord: (taskId: string, recordId: string) => { ok: boolean; message: string };
+  completeProjectWorkTask: (id: string) => { ok: boolean; message: string };
   addProjectWorkTask: (task: Omit<ProjectWorkTask, 'id'> & { id?: string }) => void;
   updateProjectWorkTask: (id: string, patch: Partial<ProjectWorkTask>) => void;
   deleteProjectWorkTask: (id: string) => void;
@@ -95,7 +116,16 @@ interface MockStore {
   removeProjectMember: (projectId: string, userId: string) => void;
   addProjectTaskExecution: (
     projectId: string,
-    payload: { taskName: string; groupId?: string; groupName?: string; executorId: string; memberIds?: string[]; photos: string[] }
+    payload: {
+      taskName: string;
+      groupId?: string;
+      groupName?: string;
+      executorId: string;
+      memberIds?: string[];
+      photos: string[];
+      startTime?: string;
+      endTime?: string;
+    }
   ) => void;
   updateProjectTaskExecution: (projectId: string, taskId: string, patch: Partial<ProjectTaskExecution>) => void;
   removeProjectTaskExecution: (projectId: string, taskId: string) => void;
@@ -278,6 +308,14 @@ export const useStore = create<MockStore>((set, get) => ({
       createdAt: '2026-04-11 11:00',
       bizType: 'task',
       bizId: 'task-1',
+    },
+    {
+      id: 'sm3',
+      title: '你有一个任务待执行',
+      content: '你有一个任务待执行，点击查看任务详情。',
+      createdAt: '2026-04-11 11:10',
+      bizType: 'project_work_task',
+      bizId: 'pwt-1',
     },
   ],
   systemMessageReadIds: [],
@@ -1321,6 +1359,8 @@ export const useStore = create<MockStore>((set, get) => ({
     },
   ],
 
+  annualLeaveEnabled: true,
+
   mobileTasks: [
     {
       id: 'task-1',
@@ -1382,6 +1422,8 @@ export const useStore = create<MockStore>((set, get) => ({
       memberIds: ['1', '3'],
       assigneeUserId: '1',
       status: 'todo',
+      startTime: '2026-04-10 09:00',
+      endTime: '2026-04-10 12:00',
       dueAt: '2026-04-10 12:00:00',
     },
     {
@@ -1391,7 +1433,23 @@ export const useStore = create<MockStore>((set, get) => ({
       memberIds: ['1'],
       assigneeUserId: '1',
       status: 'doing',
+      startTime: '2026-04-10 13:30',
+      endTime: '2026-04-10 18:00',
       dueAt: '2026-04-10 18:00:00',
+      confirmedAt: '2026-04-10 09:10:00',
+      processRecords: [
+        {
+          id: 'pwt-2-r1',
+          taskId: 'pwt-2',
+          text: '已完成上电自检，电源指示正常，屏体无异常闪烁。',
+          photos: [
+            'https://coresg-normal.trae.ai/api/ide/v1/text_to_image?prompt=photo+of+led+display+power+test+in+an+exhibition+hall%2C+realistic%2C+documentary+style%2C+neutral+lighting&image_size=square',
+          ],
+          createdAt: '2026-04-10 10:20:00',
+          createdById: '1',
+          createdByName: '刘小梅',
+        },
+      ],
     },
     {
       id: 'pwt-3',
@@ -1401,10 +1459,23 @@ export const useStore = create<MockStore>((set, get) => ({
       assigneeUserId: '4',
       status: 'done',
       dueAt: '2026-04-09 18:00:00',
+      confirmedAt: '2026-04-09 10:05:00',
       completedAt: '2026-04-09 17:30:00',
       completionRemark: '现场已复核，走线无松动。',
       completionPhotos: [
         'https://coresg-normal.trae.ai/api/ide/v1/text_to_image?prompt=photo+of+access+gate+cabling+inspection+with+labels+and+tidy+wires%2C+realistic%2C+documentary+style%2C+neutral+lighting&image_size=square',
+      ],
+      processRecords: [
+        {
+          id: 'pwt-3-r1',
+          taskId: 'pwt-3',
+          text: '复核走线与端子压接，线号标识清晰。',
+          photos: [
+            'https://coresg-normal.trae.ai/api/ide/v1/text_to_image?prompt=photo+of+cable+labels+and+terminal+block+inspection%2C+realistic%2C+documentary+style%2C+neutral+lighting&image_size=square',
+          ],
+          createdAt: '2026-04-09 14:10:00',
+          updatedAt: '2026-04-09 15:30:00',
+        },
       ],
     },
     {
@@ -1456,6 +1527,8 @@ export const useStore = create<MockStore>((set, get) => ({
         status: 'pending',
         description: payload.description || '',
         completionConfirmed: false,
+        punchCheckInTime: payload.punchCheckInTime || '09:00',
+        punchCheckOutTime: payload.punchCheckOutTime || '18:00',
       };
       return { projects: [item, ...state.projects] };
     }),
@@ -1531,6 +1604,8 @@ export const useStore = create<MockStore>((set, get) => ({
       makeupCardRequests: state.makeupCardRequests.map((r) => (r.id === id ? ({ ...r, ...patch } as MakeupCardRequest) : r)),
     })),
 
+  setAnnualLeaveEnabled: (enabled) => set({ annualLeaveEnabled: enabled }),
+
   completeMobileTask: (id, data) =>
     set((state) => {
       const now = new Date();
@@ -1549,24 +1624,124 @@ export const useStore = create<MockStore>((set, get) => ({
       mobileTasks: state.mobileTasks.map((t) => (t.id === id ? { ...t, status } : t)),
     })),
 
-  completeProjectWorkTask: (id, data) =>
-    set((state) => {
-      const now = new Date();
-      const timeString = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
-      return {
-        projectWorkTasks: state.projectWorkTasks.map((t) =>
-          t.id === id
-            ? {
-              ...t,
-              status: 'done',
-              completedAt: timeString,
-              completionRemark: data.remark,
-              completionPhotos: data.photos,
-            }
-            : t
-        ),
-      };
-    }),
+  confirmProjectWorkTask: (id) => {
+    const task = get().projectWorkTasks.find((t) => t.id === id);
+    if (!task) return { ok: false, message: '任务不存在' };
+    if (task.status === 'done') return { ok: false, message: '任务已完成，无需确认' };
+    if (task.status === 'doing') return { ok: true, message: '已确认' };
+
+    const now = new Date();
+    const timeString = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+
+    set((state) => ({
+      projectWorkTasks: state.projectWorkTasks.map((t) =>
+        t.id === id
+          ? ({
+            ...t,
+            status: 'doing',
+            confirmedAt: t.confirmedAt || timeString,
+          } as ProjectWorkTask)
+          : t
+      ),
+    }));
+
+    return { ok: true, message: '已确认任务' };
+  },
+
+  addProjectWorkTaskProcessRecord: (taskId, payload) => {
+    const task = get().projectWorkTasks.find((t) => t.id === taskId);
+    if (!task) return { ok: false, message: '任务不存在' };
+    if (task.status !== 'doing') return { ok: false, message: '请先确认任务后再填报' };
+    const text = String(payload.text || '').trim();
+    const photos = (payload.photos || []).filter(Boolean);
+    if (!text) return { ok: false, message: '请填写过程说明' };
+    if (photos.length === 0) return { ok: false, message: '请至少上传 1 张图片' };
+
+    const now = new Date();
+    const timeString = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+    const recordId = `pwt-${String(now.getTime())}`;
+    const rec: ProjectWorkTaskProcessRecord = {
+      id: recordId,
+      taskId,
+      text,
+      photos,
+      createdAt: timeString,
+      createdById: get().currentUser.id,
+      createdByName: get().currentUser.name,
+    };
+
+    set((state) => ({
+      projectWorkTasks: state.projectWorkTasks.map((t) =>
+        t.id === taskId ? ({ ...t, processRecords: [rec, ...((t.processRecords || []) as ProjectWorkTaskProcessRecord[])] } as ProjectWorkTask) : t
+      ),
+    }));
+
+    return { ok: true, message: '已新增记录', recordId };
+  },
+
+  updateProjectWorkTaskProcessRecord: (taskId, recordId, patch) => {
+    const task = get().projectWorkTasks.find((t) => t.id === taskId);
+    if (!task) return { ok: false, message: '任务不存在' };
+    if (task.status !== 'doing') return { ok: false, message: '仅进行中的任务可编辑记录' };
+    const list = (task.processRecords || []) as ProjectWorkTaskProcessRecord[];
+    const hit = list.find((r) => r.id === recordId);
+    if (!hit) return { ok: false, message: '记录不存在' };
+
+    const nextText = patch.text === undefined ? hit.text : String(patch.text || '').trim();
+    const nextPhotos = patch.photos === undefined ? hit.photos : (patch.photos || []).filter(Boolean);
+    if (!nextText) return { ok: false, message: '请填写过程说明' };
+    if (nextPhotos.length === 0) return { ok: false, message: '请至少上传 1 张图片' };
+
+    const now = new Date();
+    const timeString = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+
+    set((state) => ({
+      projectWorkTasks: state.projectWorkTasks.map((t) => {
+        if (t.id !== taskId) return t;
+        const records = ((t.processRecords || []) as ProjectWorkTaskProcessRecord[]).map((r) =>
+          r.id === recordId ? ({ ...r, text: nextText, photos: nextPhotos, updatedAt: timeString } as ProjectWorkTaskProcessRecord) : r
+        );
+        return { ...t, processRecords: records } as ProjectWorkTask;
+      }),
+    }));
+
+    return { ok: true, message: '已保存记录' };
+  },
+
+  deleteProjectWorkTaskProcessRecord: (taskId, recordId) => {
+    const task = get().projectWorkTasks.find((t) => t.id === taskId);
+    if (!task) return { ok: false, message: '任务不存在' };
+    if (task.status !== 'doing') return { ok: false, message: '仅进行中的任务可删除记录' };
+
+    set((state) => ({
+      projectWorkTasks: state.projectWorkTasks.map((t) => {
+        if (t.id !== taskId) return t;
+        const records = ((t.processRecords || []) as ProjectWorkTaskProcessRecord[]).filter((r) => r.id !== recordId);
+        return { ...t, processRecords: records } as ProjectWorkTask;
+      }),
+    }));
+
+    return { ok: true, message: '已删除记录' };
+  },
+
+  completeProjectWorkTask: (id) => {
+    const task = get().projectWorkTasks.find((t) => t.id === id);
+    if (!task) return { ok: false, message: '任务不存在' };
+    if (task.status === 'todo') return { ok: false, message: '请先确认任务' };
+    if (task.status === 'done') return { ok: true, message: '任务已完成' };
+
+    const recordsLen = ((task.processRecords || []) as ProjectWorkTaskProcessRecord[]).length;
+    if (recordsLen < 1) return { ok: false, message: '至少新增 1 条过程记录后才能完成确认' };
+
+    const now = new Date();
+    const timeString = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+
+    set((state) => ({
+      projectWorkTasks: state.projectWorkTasks.map((t) => (t.id === id ? ({ ...t, status: 'done', completedAt: timeString } as ProjectWorkTask) : t)),
+    }));
+
+    return { ok: true, message: '已完成确认' };
+  },
 
   addProjectWorkTask: (task) =>
     set((state) => {
@@ -1578,10 +1753,14 @@ export const useStore = create<MockStore>((set, get) => ({
         memberIds: task.memberIds,
         assigneeUserId: task.assigneeUserId,
         status: task.status,
+        startTime: task.startTime,
+        endTime: task.endTime,
         dueAt: task.dueAt,
+        confirmedAt: task.confirmedAt,
         completedAt: task.completedAt,
         completionRemark: task.completionRemark,
         completionPhotos: task.completionPhotos,
+        processRecords: task.processRecords,
       };
       return { projectWorkTasks: [normalized, ...state.projectWorkTasks] };
     }),
@@ -1643,6 +1822,8 @@ export const useStore = create<MockStore>((set, get) => ({
         executorName,
         memberIds: memberIds || [],
         memberNames,
+        startTime: payload.startTime,
+        endTime: payload.endTime,
         photos: payload.photos || [],
         status: 'pending' as const,
         completionEntries: [],

@@ -9,8 +9,32 @@ const { RangePicker } = DatePicker;
 const CompOffForm: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { currentUser, users, createLeaveRequest, deleteLeaveRequest, leaveRequests, updateLeaveRequest } = useStore();
+  const { currentUser, users, createLeaveRequest, deleteLeaveRequest, leaveRequests, updateLeaveRequest, overtimeRequests } = useStore();
   const [form] = Form.useForm();
+
+  const overtimeSummary = React.useMemo(() => {
+    const isValid = (status?: string) => status !== 'canceled' && status !== 'rejected';
+    const my = overtimeRequests.filter((r) => r.userId === currentUser.id).filter((r) => isValid(r.status));
+    const sumMinutes = (type: 'weekday' | 'weekend' | 'holiday') => my.filter((r) => r.type === type).reduce((acc, r) => acc + (r.totalMinutes || 0), 0);
+    const weekdayMinutes = sumMinutes('weekday');
+    const weekendMinutes = sumMinutes('weekend');
+    const holidayMinutes = sumMinutes('holiday');
+
+    const hours = (m: number) => {
+      const v = Math.round((m / 60) * 10) / 10;
+      return Number.isInteger(v) ? String(v) : String(v);
+    };
+    const days = (m: number) => {
+      const v = Math.round((m / (8 * 60)) * 10) / 10;
+      return Number.isInteger(v) ? String(v) : String(v);
+    };
+
+    return {
+      weekdayHours: hours(weekdayMinutes),
+      weekendDays: days(weekendMinutes),
+      holidayDays: days(holidayMinutes),
+    };
+  }, [currentUser.id, overtimeRequests]);
 
   const availableCompOffHours = React.useMemo(() => {
     const HOURS_PER_DAY = 8;
@@ -29,7 +53,25 @@ const CompOffForm: React.FC = () => {
   return (
     <div style={{ backgroundColor: '#F6F7FB', minHeight: '100%', padding: 16 }}>
       <Card bordered={false} style={{ borderRadius: 12, marginBottom: 12 }} styles={{ body: { padding: 16 } }}>
-        <div style={{ fontSize: 12, color: '#646A73' }}>可用调休小时数</div>
+        <div style={{ fontSize: 12, color: '#646A73' }}>加班统计</div>
+        <div style={{ marginTop: 10, display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
+          <div style={{ background: '#fff', borderRadius: 12, padding: 12, border: '1px solid #E6E8EB' }}>
+            <div style={{ fontSize: 12, color: '#646A73' }}>工作日加班</div>
+            <div style={{ marginTop: 6, fontSize: 16, fontWeight: 700, color: '#1F2329' }}>{overtimeSummary.weekdayHours} 小时</div>
+          </div>
+          <div style={{ background: '#fff', borderRadius: 12, padding: 12, border: '1px solid #E6E8EB' }}>
+            <div style={{ fontSize: 12, color: '#646A73' }}>休息日加班</div>
+            <div style={{ marginTop: 6, fontSize: 16, fontWeight: 700, color: '#1F2329' }}>{overtimeSummary.weekendDays} 天</div>
+          </div>
+          <div style={{ background: '#fff', borderRadius: 12, padding: 12, border: '1px solid #E6E8EB' }}>
+            <div style={{ fontSize: 12, color: '#646A73' }}>节假日加班</div>
+            <div style={{ marginTop: 6, fontSize: 16, fontWeight: 700, color: '#1F2329' }}>{overtimeSummary.holidayDays} 天</div>
+          </div>
+        </div>
+      </Card>
+
+      <Card bordered={false} style={{ borderRadius: 12, marginBottom: 12 }} styles={{ body: { padding: 16 } }}>
+        <div style={{ fontSize: 12, color: '#646A73' }}>可用调休小时数总计</div>
         <div style={{ marginTop: 6, fontSize: 18, fontWeight: 700, color: '#1F2329' }}>{availableCompOffHours} 小时</div>
       </Card>
 
@@ -40,9 +82,9 @@ const CompOffForm: React.FC = () => {
           initialValues={
             editItem
               ? {
-                  range: [dayjs(editItem.startDate), dayjs(editItem.endDate)],
-                  reason: editItem.reason,
-                }
+                range: [dayjs(editItem.startDate), dayjs(editItem.endDate)],
+                reason: editItem.reason,
+              }
               : undefined
           }
           onFinish={(values) => {

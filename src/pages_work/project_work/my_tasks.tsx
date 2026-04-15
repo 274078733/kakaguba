@@ -4,8 +4,15 @@ import { Card, List, Tag } from 'antd';
 import { useStore } from '../../store';
 
 const statusColor: Record<string, string> = {
+  todo: 'default',
+  doing: 'processing',
   done: 'success',
-  undone: 'default',
+};
+
+const statusText: Record<string, string> = {
+  todo: '待确认',
+  doing: '进行中',
+  done: '已完成',
 };
 
 const MobileMyTasks: React.FC = () => {
@@ -68,12 +75,17 @@ const MobileMyTasks: React.FC = () => {
                       navigate(`/mobile/project-work/my-task/detail?taskId=${encodeURIComponent(t.id)}&from=${encodeURIComponent(from)}`);
                     }}
                     extra={
-                      <Tag color={t.status === 'done' ? statusColor.done : statusColor.undone} style={{ marginInlineEnd: 0 }}>
-                        {t.status === 'done' ? '已完成' : '未完成'}
+                      <Tag color={statusColor[t.status] || 'default'} style={{ marginInlineEnd: 0 }}>
+                        {statusText[t.status] || '待处理'}
                       </Tag>
                     }
                   >
-                    <div style={{ fontSize: 13, color: '#1F2329' }}>{t.title}</div>
+                    <div style={{ width: '100%' }}>
+                      <div style={{ fontSize: 13, color: '#1F2329' }}>{t.title}</div>
+                      {t.startTime && t.endTime ? (
+                        <div style={{ marginTop: 6, fontSize: 12, color: '#646A73' }}>{`任务执行周期：${t.startTime} ~ ${t.endTime}`}</div>
+                      ) : null}
+                    </div>
                   </List.Item>
                 )}
               />

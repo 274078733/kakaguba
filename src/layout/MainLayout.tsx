@@ -210,21 +210,40 @@ const MainLayout: React.FC = () => {
         }}
       >
         <div style={{ height: 64, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 16px' }}>
-          <div style={{ 
-            width: collapsed ? 32 : 120, 
-            height: 32, 
-            background: 'linear-gradient(135deg, #007AFF 0%, #00C6FF 100%)', 
-            borderRadius: 4,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: '#FFFFFF',
-            fontWeight: 'bold',
-            fontSize: collapsed ? 12 : 14,
-            transition: 'all 0.2s',
-            boxShadow: '0 4px 12px rgba(0, 122, 255, 0.15)'
-          }}>
-            {collapsed ? 'OA' : '公司OA管理系统'}
+          <div
+            style={{
+              width: '100%',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: collapsed ? 'center' : 'flex-start',
+              gap: 10,
+              color: '#1A2B3C',
+              fontWeight: 700,
+              fontSize: collapsed ? 14 : 15,
+              transition: 'all 0.2s',
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+            }}
+          >
+            <div
+              style={{
+                width: 28,
+                height: 28,
+                borderRadius: 8,
+                background: '#2B6EF2',
+                color: '#fff',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: 14,
+                fontWeight: 800,
+                flex: 'none',
+              }}
+            >
+              企
+            </div>
+            <span>{collapsed ? '企业' : '企业办公管理系统'}</span>
           </div>
         </div>
         <Menu

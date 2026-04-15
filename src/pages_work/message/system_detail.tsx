@@ -24,6 +24,10 @@ const SystemMessageDetail: React.FC = () => {
       navigate(`/mobile/task/detail/${item.bizId}`);
       return;
     }
+    if (item.bizType === 'project_work_task') {
+      navigate(`/mobile/project-work/my-task/detail?taskId=${encodeURIComponent(item.bizId)}&from=${encodeURIComponent('/mobile/message')}`);
+      return;
+    }
     if (item.bizType === 'project') {
       navigate(`/mobile/project/detail/${item.bizId}`);
       return;
@@ -53,4 +57,3 @@ const SystemMessageDetail: React.FC = () => {
 };
 
 export default SystemMessageDetail;
-

@@ -8,33 +8,69 @@ import { useStore } from '../../store';
 const { Title, Text } = Typography;
 
 const AttendanceSettings = () => (
-  <Form layout="vertical" onFinish={() => message.success('考勤设置已保存')}>
-    <Row gutter={24}>
-      <Col span={8}>
-        <Form.Item label="上班打卡时间" initialValue={dayjs('09:00', 'HH:mm')}>
+  <Form
+    layout="vertical"
+    onFinish={() => message.success('考勤设置已保存')}
+    initialValues={{
+      weekday: {
+        checkInTime: dayjs('09:00', 'HH:mm'),
+        checkOutTime: dayjs('18:00', 'HH:mm'),
+        lateToleranceMinutes: 15,
+      },
+      holiday: {
+        checkInTime: dayjs('09:00', 'HH:mm'),
+        checkOutTime: dayjs('18:00', 'HH:mm'),
+        lateToleranceMinutes: 15,
+      },
+      punchRangeMeters: 500,
+    }}
+  >
+    <div style={{ fontSize: 14, fontWeight: 600, color: '#1F2329', marginBottom: 12 }}>工作日打卡</div>
+    <Row gutter={16}>
+      <Col span={6}>
+        <Form.Item name={['weekday', 'checkInTime']} label="上班打卡时间">
           <TimePicker format="HH:mm" style={{ width: '100%' }} />
         </Form.Item>
       </Col>
-      <Col span={8}>
-        <Form.Item label="下班打卡时间" initialValue={dayjs('18:00', 'HH:mm')}>
+      <Col span={6}>
+        <Form.Item name={['weekday', 'checkOutTime']} label="下班打卡时间">
           <TimePicker format="HH:mm" style={{ width: '100%' }} />
         </Form.Item>
       </Col>
-      <Col span={8}>
-        <Form.Item label="迟到允许偏差 (分钟)" initialValue={15}>
+      <Col span={6}>
+        <Form.Item name={['weekday', 'lateToleranceMinutes']} label="迟到允许偏差 (分钟)">
           <InputNumber min={0} style={{ width: '100%' }} />
         </Form.Item>
       </Col>
     </Row>
-    <Form.Item label="开启外勤打卡定位" initialValue={true} valuePropName="checked">
-      <Switch />
-    </Form.Item>
-    <Form.Item label="日常考勤打卡范围 (米)" initialValue={500}>
+
+    <div style={{ fontSize: 14, fontWeight: 600, color: '#1F2329', margin: '8px 0 12px' }}>节假日打卡</div>
+    <Row gutter={16}>
+      <Col span={6}>
+        <Form.Item name={['holiday', 'checkInTime']} label="上班打卡时间">
+          <TimePicker format="HH:mm" style={{ width: '100%' }} />
+        </Form.Item>
+      </Col>
+      <Col span={6}>
+        <Form.Item name={['holiday', 'checkOutTime']} label="下班打卡时间">
+          <TimePicker format="HH:mm" style={{ width: '100%' }} />
+        </Form.Item>
+      </Col>
+      <Col span={6}>
+        <Form.Item name={['holiday', 'lateToleranceMinutes']} label="迟到允许偏差 (分钟)">
+          <InputNumber min={0} style={{ width: '100%' }} />
+        </Form.Item>
+      </Col>
+    </Row>
+
+    <div style={{ fontSize: 14, fontWeight: 600, color: '#1F2329', margin: '8px 0 12px' }}>通用设置</div>
+    <Form.Item label="日常考勤打卡范围 (米)" name="punchRangeMeters">
       <InputNumber min={50} style={{ width: 200 }} />
     </Form.Item>
     <Button type="primary" htmlType="submit">保存考勤设置</Button>
   </Form>
 );
+
 
 const OvertimeSettings = () => (
   <Form layout="vertical" onFinish={() => message.success('加班设置已保存')}>
@@ -73,8 +109,17 @@ const OvertimeSettings = () => (
   </Form>
 );
 
-const LeaveSettings = () => (
-  <Form layout="vertical" onFinish={() => message.success('调休设置已保存')} initialValues={{ expiryMonths: 6, expireStartDate: dayjs().startOf('month'), expireHandling: 'pay_day', overtimePayAmount: 100 }}>
+const LeaveSettings: React.FC = () => (
+  <Form
+    layout="vertical"
+    onFinish={() => message.success('调休设置已保存')}
+    initialValues={{
+      expiryMonths: 6,
+      expireStartDate: dayjs().startOf('month'),
+      expireHandling: 'pay_day',
+      overtimePayAmount: 100,
+    }}
+  >
     <Form.Item label="加班时长兑换调休比例">
       <Space>
         <span>加班满</span>
@@ -116,9 +161,35 @@ const LeaveSettings = () => (
         ) : null
       }
     </Form.Item>
-    <Button type="primary" htmlType="submit">保存调休设置</Button>
+    <Button type="primary" htmlType="submit">
+      保存调休设置
+    </Button>
   </Form>
 );
+
+const OtherRulesSettings: React.FC = () => {
+  const { annualLeaveEnabled, setAnnualLeaveEnabled } = useStore();
+
+  return (
+    <Form
+      layout="vertical"
+      initialValues={{ annualLeaveEnabled }}
+      onFinish={(values) => {
+        setAnnualLeaveEnabled(Boolean(values.annualLeaveEnabled));
+        message.success('其他规则已保存');
+      }}
+    >
+      <Form.Item label="年假开关" name="annualLeaveEnabled" valuePropName="checked">
+        <Switch />
+      </Form.Item>
+      <Text type="secondary">如果关闭年假，则前台小程序请假申请不可选择年假。</Text>
+      <div style={{ height: 12 }} />
+      <Button type="primary" htmlType="submit">
+        保存其他规则
+      </Button>
+    </Form>
+  );
+};
 
 type ApprovalFlowRow = {
   id: string;
@@ -439,7 +510,8 @@ type FrontPermissionKey =
   | 'front_project_create'
   | 'front_project_completion_confirm'
   | 'front_project_add_task'
-  | 'front_project_add_equipment';
+  | 'front_project_add_equipment'
+  | 'front_device_assets';
 
 type RoleRow = {
   id: string;
@@ -468,6 +540,7 @@ const RoleSettings: React.FC = () => {
     { label: '完工确认', value: 'front_project_completion_confirm' },
     { label: '添加任务', value: 'front_project_add_task' },
     { label: '添加设备', value: 'front_project_add_equipment' },
+    { label: '设备资产', value: 'front_device_assets' },
   ];
 
   const [rows, setRows] = React.useState<RoleRow[]>([
@@ -1095,6 +1168,7 @@ const Settings: React.FC = () => {
     { key: 'attendance', label: '考勤规则', children: <AttendanceSettings /> },
     { key: 'overtime', label: '加班规则', children: <OvertimeSettings /> },
     { key: 'leave', label: '调休规则', children: <LeaveSettings /> },
+    { key: 'other', label: '其他规则', children: <OtherRulesSettings /> },
     { key: 'departments', label: '部门设置', children: <DepartmentSettings /> },
     { key: 'approval', label: '审批流程', children: <ApprovalFlowSettings /> },
     { key: 'roles', label: '角色权限', children: <RoleSettings /> },

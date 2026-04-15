@@ -25,7 +25,7 @@ const Login: React.FC = () => {
   return (
     <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#F5F7FA' }}>
       <Card style={{ width: 420, borderRadius: 8 }}>
-        <Title level={4} style={{ marginTop: 0, marginBottom: 8 }}>企业OA办公管理系统登录</Title>
+        <Title level={4} style={{ marginTop: 0, marginBottom: 8 }}>企业办公管理系统登录</Title>
         <Text type="secondary">请输入手机号与密码</Text>
         <Form
           form={form}

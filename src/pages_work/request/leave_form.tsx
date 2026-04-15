@@ -9,13 +9,8 @@ const { RangePicker } = DatePicker;
 const LeaveForm: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { currentUser, users, createLeaveRequest, deleteLeaveRequest, leaveRequests, updateLeaveRequest } = useStore();
+  const { currentUser, users, createLeaveRequest, deleteLeaveRequest, leaveRequests, updateLeaveRequest, annualLeaveEnabled } = useStore();
   const [form] = Form.useForm();
-
-  const annualLeaveDays = React.useMemo(() => {
-    const u = users.find((x) => x.id === currentUser.id);
-    return u?.annualLeaveDays ?? currentUser.annualLeaveDays ?? 0;
-  }, [currentUser.annualLeaveDays, currentUser.id, users]);
 
   const editId = searchParams.get('editId');
   const from = searchParams.get('from');
@@ -24,13 +19,18 @@ const LeaveForm: React.FC = () => {
     return leaveRequests.find((r) => r.id === editId && r.userId === currentUser.id && r.type !== 'compensatory');
   }, [currentUser.id, editId, leaveRequests]);
 
+  const leaveTypeOptions = React.useMemo(() => {
+    const base = [
+      { value: 'sick', label: '病假' },
+      { value: 'personal', label: '事假' },
+    ];
+    if (annualLeaveEnabled) return [{ value: 'annual', label: '年假' }, ...base];
+    if (editItem?.type === 'annual') return [{ value: 'annual', label: '年假（已关闭）', disabled: true }, ...base];
+    return base;
+  }, [annualLeaveEnabled, editItem?.type]);
+
   return (
     <div style={{ backgroundColor: '#F6F7FB', minHeight: '100%', padding: 16 }}>
-      <Card bordered={false} style={{ borderRadius: 12, marginBottom: 12 }} styles={{ body: { padding: 16 } }}>
-        <div style={{ fontSize: 12, color: '#646A73' }}>可用年假天数</div>
-        <div style={{ marginTop: 6, fontSize: 18, fontWeight: 700, color: '#1F2329' }}>{annualLeaveDays} 天</div>
-      </Card>
-
       <Card bordered={false} style={{ borderRadius: 12 }} styles={{ body: { padding: 16 } }}>
         <Form
           form={form}
@@ -47,6 +47,12 @@ const LeaveForm: React.FC = () => {
           onFinish={(values) => {
             const startDate = dayjs(values.range[0]).format('YYYY-MM-DD');
             const endDate = dayjs(values.range[1]).format('YYYY-MM-DD');
+
+            if (!annualLeaveEnabled && values.leaveType === 'annual' && editItem?.type !== 'annual') {
+              message.error('年假已关闭，无法选择年假');
+              return;
+            }
+
             if (editId && editItem) {
               updateLeaveRequest(editId, {
                 startDate,
@@ -73,11 +79,7 @@ const LeaveForm: React.FC = () => {
           <Form.Item name="leaveType" label="请假类型" rules={[{ required: true, message: '请选择请假类型' }]}>
             <Select
               placeholder="请选择"
-              options={[
-                { value: 'annual', label: '年假' },
-                { value: 'sick', label: '病假' },
-                { value: 'personal', label: '事假' },
-              ]}
+              options={leaveTypeOptions as any}
             />
           </Form.Item>
 

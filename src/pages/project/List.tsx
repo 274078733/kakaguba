@@ -1,5 +1,5 @@
 import React from 'react';
-import { Table, Tag, Typography, Space, Button, Input, Modal, Form, DatePicker, Select, Row, Col, message, Dropdown } from 'antd';
+import { Table, Tag, Typography, Space, Button, Input, Modal, Form, DatePicker, Select, Row, Col, message, Dropdown, TimePicker } from 'antd';
 import { PlusOutlined, SearchOutlined, EnvironmentOutlined } from '@ant-design/icons';
 import { useStore } from '../../store';
 import { Project } from '../../types';
@@ -36,6 +36,8 @@ const ProjectList: React.FC = () => {
       ...project,
       dates: [dayjs(project.startTime), dayjs(project.endTime)],
       manager: project.managerId,
+      punchCheckInTime: project.punchCheckInTime ? dayjs(project.punchCheckInTime, 'HH:mm') : dayjs('09:00', 'HH:mm'),
+      punchCheckOutTime: project.punchCheckOutTime ? dayjs(project.punchCheckOutTime, 'HH:mm') : dayjs('18:00', 'HH:mm'),
     });
     setIsModalOpen(true);
   };
@@ -58,6 +60,10 @@ const ProjectList: React.FC = () => {
   const handleAdd = () => {
     setEditingProject(null);
     form.resetFields();
+    form.setFieldsValue({
+      punchCheckInTime: dayjs('09:00', 'HH:mm'),
+      punchCheckOutTime: dayjs('18:00', 'HH:mm'),
+    });
     setIsModalOpen(true);
   };
 
@@ -78,8 +84,54 @@ const ProjectList: React.FC = () => {
 
   const handleOk = () => {
     form.validateFields().then((values) => {
-      console.log('Form values:', values);
-      message.success(editingProject ? '修改成功' : '创建成功');
+      const { setProjects, projects: allProjects, users } = useStore.getState();
+
+      const startTime = dayjs(values.dates?.[0]).format('YYYY-MM-DD');
+      const endTime = dayjs(values.dates?.[1]).format('YYYY-MM-DD');
+      const managerId = String(values.manager);
+      const managerName = users.find((u) => u.id === managerId)?.name || '未知';
+
+      const punchCheckInTime = values.punchCheckInTime ? dayjs(values.punchCheckInTime).format('HH:mm') : '09:00';
+      const punchCheckOutTime = values.punchCheckOutTime ? dayjs(values.punchCheckOutTime).format('HH:mm') : '18:00';
+
+      if (editingProject) {
+        setProjects(
+          allProjects.map((p) =>
+            p.id === editingProject.id
+              ? {
+                ...p,
+                name: String(values.name || '').trim(),
+                managerId,
+                managerName,
+                startTime,
+                endTime,
+                locations: (values.locations || []) as string[],
+                description: values.description,
+                punchCheckInTime,
+                punchCheckOutTime,
+              }
+              : p
+          )
+        );
+        message.success('修改成功');
+      } else {
+        const item: Project = {
+          id: String(Date.now()),
+          name: String(values.name || '').trim(),
+          managerId,
+          managerName,
+          startTime,
+          endTime,
+          locations: (values.locations || []) as string[],
+          status: 'pending',
+          description: values.description,
+          completionConfirmed: false,
+          punchCheckInTime,
+          punchCheckOutTime,
+        };
+        setProjects([item, ...allProjects]);
+        message.success('创建成功');
+      }
       setIsModalOpen(false);
       form.resetFields();
     });
@@ -191,11 +243,6 @@ const ProjectList: React.FC = () => {
       render: (_: any, record: Project) => {
         const actionItems = [
           {
-            key: 'edit',
-            label: '编辑',
-            onClick: () => handleEdit(record),
-          },
-          {
             key: 'confirm',
             label: '完工确认',
             onClick: () => handleConfirmCompletion(record),
@@ -210,6 +257,7 @@ const ProjectList: React.FC = () => {
         return (
           <Space size="middle">
             <Button type="link" size="small" onClick={() => handleViewDetail(record)}>详情</Button>
+            <Button type="link" size="small" onClick={() => handleEdit(record)}>编辑</Button>
             <Dropdown menu={{ items: actionItems }} placement="bottomRight" trigger={['click']}>
               <Button type="link" size="small">更多</Button>
             </Dropdown>
@@ -330,6 +378,19 @@ const ProjectList: React.FC = () => {
             <Col span={12}>
               <Form.Item name="dates" label="项目起止时间" rules={[{ required: true, message: '请选择时间' }]}>
                 <RangePicker style={{ width: '100%' }} />
+              </Form.Item>
+            </Col>
+          </Row>
+
+          <Row gutter={16}>
+            <Col span={12}>
+              <Form.Item name="punchCheckInTime" label="项目上班打卡时间" rules={[{ required: true, message: '请选择上班时间' }]}>
+                <TimePicker format="HH:mm" style={{ width: '100%' }} />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item name="punchCheckOutTime" label="项目下班打卡时间" rules={[{ required: true, message: '请选择下班时间' }]}>
+                <TimePicker format="HH:mm" style={{ width: '100%' }} />
               </Form.Item>
             </Col>
           </Row>

@@ -32,6 +32,7 @@ const MobileLayout: React.FC = () => {
     if (path.startsWith('/mobile/project-work/device-item-edit')) return '设备编号';
     if (path.startsWith('/mobile/project-work/member-task-edit')) return '项目成员';
     if (path.startsWith('/mobile/project-work/project-complete')) return '完工确认';
+    if (path.startsWith('/mobile/project-work/task-execution-detail')) return '任务完成详情';
     if (path.startsWith('/mobile/project-work/detail')) return '项目详情';
     if (path.startsWith('/mobile/me/project-create')) return '创建项目';
     if (path.startsWith('/mobile/me/location-picker')) return '选择项目地点';

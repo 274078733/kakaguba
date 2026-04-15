@@ -44,10 +44,12 @@ import MobileProjectWorkDeviceSnList from './pages_work/project_work/device_sn_l
 import MobileProjectWorkMemberTaskEdit from './pages_work/project_work/member_task_edit';
 import MobileProjectWorkDeviceItemEdit from './pages_work/project_work/device_item_edit';
 import MobileProjectWorkTaskExecutionEdit from './pages_work/project_work/task_execution_edit';
+import MobileProjectWorkTaskExecutionDetail from './pages_work/project_work/task_execution_detail';
 import MobileProjectWorkMemberAdd from './pages_work/project_work/member_add';
 import MobileProjectWorkExceptionFeedbackAdd from './pages_work/project_work/exception_feedback_add';
 import MobileProjectWorkMyTasks from './pages_work/project_work/my_tasks';
 import MobileProjectWorkMyTaskDetail from './pages_work/project_work/my_task_detail';
+import MobileProjectWorkTaskRecordEdit from './pages_work/project_work/task_record_edit';
 import MobileProjectWorkProjectComplete from './pages_work/project_work/project_complete';
 import MobileTongJiBaoBiao from './pages_work/tongjibaobiao';
 import MobileTongJiBaoBiaoProjects from './pages_work/tongjibaobiao/projects';
@@ -150,6 +152,7 @@ const App: React.FC = () => {
           <Route path="/settings/attendance" element={<Settings />} />
           <Route path="/settings/overtime" element={<Settings />} />
           <Route path="/settings/leave" element={<Settings />} />
+          <Route path="/settings/other" element={<Settings />} />
           <Route path="/settings/approval" element={<Settings />} />
           <Route path="/settings/roles" element={<Settings />} />
           <Route path="/settings/departments" element={<Settings />} />
@@ -182,10 +185,12 @@ const App: React.FC = () => {
           <Route path="project-work/member-task-edit" element={<MobileProjectWorkMemberTaskEdit />} />
           <Route path="project-work/device-item-edit" element={<MobileProjectWorkDeviceItemEdit />} />
           <Route path="project-work/task-execution-edit" element={<MobileProjectWorkTaskExecutionEdit />} />
+          <Route path="project-work/task-execution-detail" element={<MobileProjectWorkTaskExecutionDetail />} />
           <Route path="project-work/member-add" element={<MobileProjectWorkMemberAdd />} />
           <Route path="project-work/exception-feedback-add" element={<MobileProjectWorkExceptionFeedbackAdd />} />
           <Route path="project-work/my-tasks" element={<MobileProjectWorkMyTasks />} />
           <Route path="project-work/my-task/detail" element={<MobileProjectWorkMyTaskDetail />} />
+          <Route path="project-work/task-record-edit" element={<MobileProjectWorkTaskRecordEdit />} />
           <Route path="project-work/project-complete" element={<MobileProjectWorkProjectComplete />} />
           <Route path="tongjibaobiao" element={<MobileTongJiBaoBiao />} />
           <Route path="tongjibaobiao/projects" element={<MobileTongJiBaoBiaoProjects />} />
